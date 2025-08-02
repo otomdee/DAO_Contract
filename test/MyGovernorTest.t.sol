@@ -17,6 +17,7 @@ contract MyGovernorTest is Test {
     uint256 public constant AMOUNT = 100e18;
     uint256 public constant MIN_DELAY = 3600; //1 hour after proposal passes before execution is allowed
     uint256 public constant VOTING_DELAY = 1;
+    uint256 public constant VOTING_PERIOD = 50400; //1 week. Was set in governor contract
 
     address[] proposers;
     address[] executors;
@@ -85,5 +86,25 @@ contract MyGovernorTest is Test {
         console.log("proposed, after voting delay: ", uint256(myGovernor.state(proposalId))); //1 - active
 
         //vote
+        uint8 support = 1; //voting FOR
+        vm.prank(user);
+        myGovernor.castVote(proposalId, support);
+
+        vm.warp(block.timestamp + VOTING_PERIOD + 1);
+        vm.roll(block.number + VOTING_PERIOD + 1);
+
+        //execution
+
+        //must queue execution tx before executing
+        bytes32 descriptionHash = keccak256(abi.encodePacked(description));
+        myGovernor.queue(targets, values, calldatas, descriptionHash);
+
+        vm.warp(block.timestamp + MIN_DELAY + 1);
+        vm.roll(block.number + MIN_DELAY + 1);
+
+        //actually execute
+        myGovernor.execute(targets, values, calldatas, descriptionHash);
+
+        assertEq(box.retrieve(), 125);
     }
 }
